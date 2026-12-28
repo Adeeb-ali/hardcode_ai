@@ -1,4 +1,5 @@
 """Driver for the fixed-weight stories260K core on the KV260 (load it first with install.sh)."""
+import glob
 import mmap
 import os
 import struct
@@ -17,13 +18,22 @@ NEXT = 0x20
 SCORE = 0x30
 
 
+def find_device():
+    """The core's UIO device if the overlay exposes one, otherwise /dev/mem (root only)."""
+    for d in glob.glob("/sys/class/uio/uio*"):
+        if open(os.path.join(d, "name")).read().strip() == "fwllm":
+            return "/dev/" + os.path.basename(d), 0
+    return "/dev/mem", BASE
+
+
 class FixedWeightLLM:
     SEQ = 512
 
     def __init__(self):
-        fd = os.open("/dev/mem", os.O_RDWR | os.O_SYNC)
+        path, offset = find_device()
+        fd = os.open(path, os.O_RDWR | os.O_SYNC)
         try:
-            self.regs = mmap.mmap(fd, SPAN, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE, offset=BASE)
+            self.regs = mmap.mmap(fd, SPAN, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE, offset=offset)
         finally:
             os.close(fd)
         self.words = memoryview(self.regs).cast("I")

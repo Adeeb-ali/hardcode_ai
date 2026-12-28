@@ -27,7 +27,7 @@
 	};
 
 	fwllm@a0000000 {
-		compatible = "fwllm,core-1.0";
+		compatible = "generic-uio";
 		reg = <0x0 0xa0000000 0x0 0x10000>;
 		clocks = <&zynqmp_clk 71>;
 	};

@@ -80,7 +80,7 @@ reused as the output layer.
 │   ├── tb/tb_matrix.v       shared testbench for designs A, B and C
 │   ├── hls/                 full-model engine in C++ and its testbench
 │   └── vivado/              out-of-context flow and KV260 bitstream flow
-├── board/                   driver, tokenizer, board test, overlay and installer
+├── board/                   driver, tokenizer, board test, storyLLM notebook, overlay and installer
 ├── model/                   trained 4-bit weights (downloads go to model/weights and model/data)
 └── results/                 measured tables, written by the scripts
 ```
@@ -270,9 +270,9 @@ sudo ./install.sh          # compiles overlay/fwllm.dts, installs it with the bi
 sudo python3 test_board.py
 ```
 
-`test_board.py` checks every golden vector bit for bit, writes a story, times single tokens at several positions
-and reads board power from the SOM's INA260 sensor. The driver talks to the core through `/dev/mem`, so it runs as
-root:
+`install.sh` exposes the core as the UIO device `fwllm` and gives the `fwllm` group access to it, adding the calling
+user, so after the next login the driver runs without root. `test_board.py` checks every golden vector bit for bit,
+writes a story, times single tokens at several positions and reads board power from the SOM's INA260 sensor.
 
 ```python
 from fwllm import FixedWeightLLM
@@ -280,6 +280,17 @@ from fwllm import FixedWeightLLM
 llm = FixedWeightLLM()
 text, ids, seconds = llm.generate("Once upon a time", steps=200)
 print(text)
+```
+
+### storyLLM notebook
+
+[board/storyLLM.ipynb](board/storyLLM.ipynb) is a chat-style page for JupyterLab: type the start of a story, press
+**Write story**, and the FPGA completes it, with the time it took. It needs `ipywidgets` in the Jupyter environment
+and the files `fwllm.py`, `tokenizer.py` and `tok512.bin` beside it:
+
+```bash
+mkdir -p ~/jupyter/notebooks/storyLLM
+cp storyLLM.ipynb fwllm.py tokenizer.py tok512.bin ~/jupyter/notebooks/storyLLM/
 ```
 
 ### Measured on the KV260
