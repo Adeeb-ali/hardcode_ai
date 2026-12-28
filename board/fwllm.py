@@ -1,13 +1,15 @@
-"""PYNQ driver for the fixed-weight stories260K overlay on the KV260."""
+"""Driver for the fixed-weight stories260K core on the KV260 (load it first with install.sh)."""
+import mmap
 import os
+import struct
 import time
-
-from pynq import Overlay
 
 from tokenizer import Tokenizer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+BASE = 0xA0000000
+SPAN = 0x10000
 CTRL = 0x00
 TOKEN = 0x10
 POS = 0x18
@@ -18,22 +20,25 @@ SCORE = 0x30
 class FixedWeightLLM:
     SEQ = 512
 
-    def __init__(self, bitfile=os.path.join(HERE, "overlay", "fwllm.bit")):
-        self.overlay = Overlay(bitfile)
-        self.ip = self.overlay.fwllm_core_0
+    def __init__(self):
+        fd = os.open("/dev/mem", os.O_RDWR | os.O_SYNC)
+        try:
+            self.regs = mmap.mmap(fd, SPAN, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE, offset=BASE)
+        finally:
+            os.close(fd)
+        self.words = memoryview(self.regs).cast("I")
         self.tok = Tokenizer(os.path.join(HERE, "tok512.bin"))
 
     def step(self, token, pos):
         """Run one token at one position; returns (next token, its integer score)."""
-        ip = self.ip
-        ip.write(TOKEN, int(token))
-        ip.write(POS, int(pos))
-        ip.write(CTRL, 1)
-        while not ip.read(CTRL) & 0x2:
+        w = self.words
+        w[TOKEN >> 2] = int(token)
+        w[POS >> 2] = int(pos)
+        w[CTRL >> 2] = 1
+        while not w[CTRL >> 2] & 0x2:
             pass
-        lo, hi = ip.read(SCORE), ip.read(SCORE + 4)
-        score = (hi << 32 | lo) - (1 << 64 if hi >> 31 else 0)
-        return ip.read(NEXT), score
+        score = struct.unpack("<q", struct.pack("<II", w[SCORE >> 2], w[(SCORE >> 2) + 1]))[0]
+        return w[NEXT >> 2], score
 
     def generate(self, prompt="", steps=256):
         """Greedy decoding. Returns the text, the token ids and the seconds per token."""

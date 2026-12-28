@@ -1,6 +1,6 @@
 # KV260 bitstream with fwllm_core on the processor's AXI-Lite port.  From the repository root:
 #   vivado -mode batch -source hw/vivado/build_bitstream.tcl
-# Needs the IP from hw/hls/run_hls.tcl. Writes board/overlay/fwllm.bit and fwllm.hwh.
+# Needs the IP from hw/hls/run_hls.tcl. Writes build/bitstream/fwllm.bit and board/overlay/fwllm.hwh.
 proc env_or {k d} { return [expr {[info exists ::env($k)] ? $::env($k) : $d}] }
 set root  [file normalize [file dirname [info script]]/../..]
 set proj  $root/build/vivado
@@ -63,7 +63,7 @@ if {$wns < 0 || $whs < 0} { error "timing not met: WNS $wns WHS $whs" }
 
 set dir [get_property DIRECTORY [get_runs impl_1]]
 file mkdir $root/board/overlay
-file copy -force $dir/fwllm_wrapper.bit $root/board/overlay/fwllm.bit
+file copy -force $dir/fwllm_wrapper.bit $out/fwllm.bit
 file copy -force [glob $proj/fwllm_kv260.gen/sources_1/bd/fwllm/hw_handoff/fwllm.hwh] $root/board/overlay/fwllm.hwh
 foreach s [get_bd_addr_segs -of_objects [get_bd_addr_spaces ps/Data]] {
     puts "ADDR $s [get_property OFFSET $s] [get_property RANGE $s]"

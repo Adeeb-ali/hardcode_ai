@@ -1,6 +1,7 @@
 PY        ?= $(CURDIR)/.venv/bin/python
 VIVADO    ?= vivado
 VITIS_RUN ?= vitis-run
+BOOTGEN   ?= bootgen
 XILINX_HLS_INCLUDE ?= $(dir $(shell which $(VITIS_RUN)))../include
 SW        = cd sw &&
 
@@ -47,6 +48,9 @@ cosim:
 
 bitstream:
 	cd build && $(VIVADO) -mode batch -nojournal -log bitstream.log -source ../hw/vivado/build_bitstream.tcl
+	cd build/bitstream && echo 'all:{ [destination_device = pl] fwllm.bit }' > fwllm.bif && \
+		$(BOOTGEN) -image fwllm.bif -arch zynqmp -process_bitstream bin -w on
+	cp build/bitstream/fwllm.bit.bin board/overlay/
 
 board:
 	cp model/weights/tok512.bin build/hls_gen/vectors.txt board/

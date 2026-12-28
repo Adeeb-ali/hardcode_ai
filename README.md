@@ -18,7 +18,7 @@ The project tests one hypothesis first, on a single matrix, before building the 
 | Full model on chip | bitstream built; bit-exact with the Python integer model in C simulation and RTL co-simulation |
 | Hardware latency | 55 µs per token at short context, 81 µs at the full 512 tokens (12,400 to 18,100 tokens/s at 200 MHz) |
 | Board resources | 44% of LUTs, 64% of BRAM, 25% of URAM, 17% of DSPs; timing met at 200 MHz |
-| Board run (step 8) | driver and test ready in `board/`; tokens/s and power on the KV260 still to be measured |
+| Board run (step 8) | **bit-exact on the KV260**: 224/224 golden tokens and a 301-token story; 15,900 tokens/s at short context, 11,300 at 512, measured from Python; the running core adds 0.15 W to the board |
 
 ## Contents
 
@@ -80,7 +80,7 @@ reused as the output layer.
 │   ├── tb/tb_matrix.v       shared testbench for designs A, B and C
 │   ├── hls/                 full-model engine in C++ and its testbench
 │   └── vivado/              out-of-context flow and KV260 bitstream flow
-├── board/                   PYNQ driver, tokenizer, board test, bitstream
+├── board/                   driver, tokenizer, board test, overlay and installer
 ├── model/                   trained 4-bit weights (downloads go to model/weights and model/data)
 └── results/                 measured tables, written by the scripts
 ```
@@ -99,7 +99,7 @@ make hypothesis        # step 5: about one hour
 make csim              # steps 6 and 7: C simulation against the integer model
 make hls               # HLS synthesis and IP export
 make cosim             # RTL co-simulation
-make bitstream         # board/overlay/fwllm.bit and fwllm.hwh
+make bitstream         # board/overlay/fwllm.bit.bin and fwllm.hwh
 make board             # copy tokenizer and golden vectors next to the driver
 ```
 
@@ -263,14 +263,16 @@ Every stage is checked against the same integer model, with no tolerance:
 
 ## Step 8: running on the board
 
-Copy `board/` to a KV260 running [Kria-PYNQ](https://github.com/Xilinx/Kria-PYNQ), then:
+The board runs the standard Kria Ubuntu image; PYNQ is not needed. Copy `board/` to the KV260, then:
 
 ```bash
+sudo ./install.sh          # compiles overlay/fwllm.dts, installs it with the bitstream, loads it with xmutil
 sudo python3 test_board.py
 ```
 
-It checks every golden vector bit for bit, writes a story, and measures time per token and power. From Python or
-Jupyter:
+`test_board.py` checks every golden vector bit for bit, writes a story, times single tokens at several positions
+and reads board power from the SOM's INA260 sensor. The driver talks to the core through `/dev/mem`, so it runs as
+root:
 
 ```python
 from fwllm import FixedWeightLLM
@@ -279,6 +281,34 @@ llm = FixedWeightLLM()
 text, ids, seconds = llm.generate("Once upon a time", steps=200)
 print(text)
 ```
+
+### Measured on the KV260
+
+From [results/board.md](results/board.md), with the PL clock at 200 MHz.
+
+| Check | Result |
+|---|---|
+| Golden vectors (two sequences, 224 positions): next token and score | 224/224 bit-exact |
+| Story generated on the board, compared with the Python integer model | 301/301 tokens identical |
+
+| Position in context | Time per token (Python call included) | Tokens/s | Hardware alone |
+|---|---|---|---|
+| 0 | 62.7 µs | 15,950 | 55.2 µs |
+| 63 | 65.7 µs | 15,220 | 58.4 µs |
+| 255 | 75.6 µs | 13,220 | 68.0 µs |
+| 511 | 88.7 µs | 11,280 | 80.8 µs |
+
+The whole 301-token story took 22.8 ms, or 13,210 tokens/s end to end. Each call costs about 7.5 µs of Python
+register access on top of the hardware latency.
+
+| Board power (INA260, whole SOM) | Watts |
+|---|---|
+| Overlay loaded, idle | 3.35 |
+| Generating tokens | 3.49 |
+| Added by running the model | 0.15 |
+
+The added 0.15 W includes the CPU core that polls the done bit. At 13,200 tokens/s that is about 11 µJ per token
+above idle, or 0.26 mJ per token for the whole board.
 
 ## Integer number formats
 
