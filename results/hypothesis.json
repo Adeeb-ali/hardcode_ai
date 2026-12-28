@@ -1,0 +1,86 @@
+{
+  "designs": {
+    "a": {
+      "luts": 79049,
+      "ffs": 44097,
+      "carry8": 9568,
+      "dsps": 0,
+      "period_ns": 2.5,
+      "wns_ns": -0.433,
+      "whs_ns": 0.062,
+      "fmax_mhz": 340.94783498124787,
+      "power_dynamic_w": 4.465,
+      "power_total_w": 4.778,
+      "latency": 5,
+      "vectors_per_s_per_klut": 4313120.1530854
+    },
+    "b": {
+      "luts": 20474,
+      "ffs": 14545,
+      "carry8": 2010,
+      "dsps": 0,
+      "period_ns": 2.5,
+      "wns_ns": 0.058,
+      "whs_ns": 0.1,
+      "fmax_mhz": 409.5004095004095,
+      "power_dynamic_w": 1.565,
+      "power_total_w": 1.861,
+      "latency": 5,
+      "vectors_per_s_per_klut": 20000996.849682987
+    },
+    "c": {
+      "luts": 16612,
+      "ffs": 10606,
+      "carry8": 1593,
+      "dsps": 0,
+      "period_ns": 2.5,
+      "wns_ns": 0.038,
+      "whs_ns": 0.066,
+      "fmax_mhz": 406.17384240454913,
+      "power_dynamic_w": 1.316,
+      "power_total_w": 1.611,
+      "latency": 5,
+      "vectors_per_s_per_klut": 24450628.60610096
+    }
+  },
+  "rtl_sim": {
+    "a": {
+      "latency": 5,
+      "expected_latency": 5,
+      "vectors": 12004,
+      "mismatches": 0
+    },
+    "b": {
+      "latency": 5,
+      "expected_latency": 5,
+      "vectors": 12004,
+      "mismatches": 0
+    },
+    "c": {
+      "latency": 5,
+      "expected_latency": 5,
+      "vectors": 12004,
+      "mismatches": 0
+    }
+  },
+  "netlist_sim": {
+    "a": {
+      "vectors": 2004,
+      "mismatches": null,
+      "skipped": "netlist exceeds the simulator licence limit"
+    },
+    "b": {
+      "vectors": 2004,
+      "mismatches": null,
+      "skipped": "netlist exceeds the simulator licence limit"
+    },
+    "c": {
+      "latency": 5,
+      "expected_latency": 5,
+      "vectors": 2004,
+      "mismatches": 0
+    }
+  },
+  "saving_a_over_c": 4.758548037563207,
+  "passed": true
+}

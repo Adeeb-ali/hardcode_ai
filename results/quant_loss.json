@@ -1,0 +1,20 @@
+{
+  "TinyStories-valid.txt": {
+    "tokens": 131072,
+    "float": 1.3170880377292633,
+    "w4 rounded": 1.484475463628769,
+    "w4a8 rounded": 1.485951453447342,
+    "w5a8 rounded": 1.3545409440994263,
+    "w4a8 QAT": 1.4207336753606796,
+    "integer model (QAT)": 1.4209714319666122
+  },
+  "TinyStoriesV2-GPT4-valid.txt": {
+    "tokens": 131072,
+    "float": 1.3634853810071945,
+    "w4 rounded": 1.524684488773346,
+    "w4a8 rounded": 1.5263343751430511,
+    "w5a8 rounded": 1.4015943706035614,
+    "w4a8 QAT": 1.4251215904951096,
+    "integer model (QAT)": 1.4254388878684003
+  }
+}
