@@ -30,8 +30,8 @@ def main():
     llm = FixedWeightLLM()
     bad = n = 0
     for line in open(os.path.join(HERE, "vectors.txt")):
-        token, pos, want_next, want_score = map(int, line.split())
-        got = llm.step(token, pos)
+        token, pos, temp, cutoff, seed, want_next, want_score = map(int, line.split())
+        got = llm.step(token, pos, temp, cutoff, seed)
         n += 1
         if got != (want_next, want_score):
             bad += 1
@@ -43,6 +43,9 @@ def main():
     total = time.perf_counter() - t
     print(text)
     print(f"generated {len(times)} tokens in {total * 1e3:.1f} ms: {len(times) / total:.0f} tokens/s end to end")
+    for seed in (1, 2):
+        print(f"sampled, temperature 0.8, seed {seed}:")
+        print(llm.generate("Once upon a time", 200, temperature=0.8, seed=seed)[0])
 
     for ctx in (0, 63, 255, 511):
         t = time.perf_counter()

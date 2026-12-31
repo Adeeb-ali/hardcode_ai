@@ -222,11 +222,37 @@ static int32_t silu_mul(int32_t a1, int32_t a3) {
     return int32_t(rshift(s * a3, F_A));
 }
 
-void fwllm_core(int token, int pos, int *next, long long *score) {
+// Gumbel-max sampling over the logits within cutoff of the top; temp 0 keeps the first maximum.
+static int sample(const int32_t y[VOCAB], int best, int temp, int cutoff, unsigned seed) {
+    const int32_t floor_v = y[best] - cutoff;
+    ap_uint<32> s = seed;
+    int pick = best;
+    ap_int<48> pick_key = 0;
+    bool have = false;
+    for (int r = 0; r < VOCAB; r++) {
+#pragma HLS PIPELINE II=1
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        int32_t v = y[r];
+        ap_int<48> key = ap_int<48>(v) + ((ap_int<48>(temp) * GUMBEL_LUT[s >> (32 - GUMBEL_BITS)]) >> F_T);
+        if (v >= floor_v && (!have || key > pick_key)) {
+            pick = r;
+            pick_key = key;
+            have = true;
+        }
+    }
+    return pick;
+}
+
+void fwllm_core(int token, int pos, int *next, long long *score, int temp, int cutoff, unsigned seed) {
 #pragma HLS INTERFACE mode=s_axilite port=token
 #pragma HLS INTERFACE mode=s_axilite port=pos
 #pragma HLS INTERFACE mode=s_axilite port=next
 #pragma HLS INTERFACE mode=s_axilite port=score
+#pragma HLS INTERFACE mode=s_axilite port=temp
+#pragma HLS INTERFACE mode=s_axilite port=cutoff
+#pragma HLS INTERFACE mode=s_axilite port=seed
 #pragma HLS INTERFACE mode=s_axilite port=return
 #pragma HLS BIND_STORAGE variable=KC type=ram_t2p impl=uram
 #pragma HLS BIND_STORAGE variable=VC type=ram_t2p impl=uram
@@ -308,6 +334,7 @@ layers:
 
     rmsnorm_quant(h, G_FINAL, x, sx);
     matvec64(OFF_EMB, VOCAB, x, sx, y, 0, best);
+    if (temp != 0) best = sample(y, best, temp, cutoff, seed);
     *next = best;
     *score = y[best];
 }

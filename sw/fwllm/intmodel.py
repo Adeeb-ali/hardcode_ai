@@ -6,6 +6,9 @@ Number formats (F = fractional bits):
   weights                                          int4, one scale SW per row, F_W = 16
   KV cache                                         int16, keys F_K = 8, values F_A = 12
 All rounding is (v + half) >> shift, an arithmetic shift, so it is identical in C++ and Verilog.
+
+Sampling is Gumbel-max on the integer logits: temperature T has F_T = 8 fractional bits, the cutoff is in F_A, and the
+random numbers come from xorshift32 seeded per token, so hardware and model draw the same token.
 """
 from dataclasses import dataclass
 
@@ -18,6 +21,7 @@ EXP_ONE = 1 << 15
 EPS = round(1e-5 * (1 << (2 * F_A)))
 SILU_STEP, SILU_RANGE = 5, 16
 LOG2E_SCALE = 30
+F_T, GUMBEL_BITS = 8, 10
 
 
 def rshift(v, s):
@@ -54,6 +58,36 @@ def silu_table():
     n = 2 * SILU_RANGE << (F_A - SILU_STEP)
     a = (np.arange(n) - n // 2) * 2.0 ** (SILU_STEP - F_A)
     return np.round(a / (1 + np.exp(-a)) * (1 << F_A)).astype(np.int64)
+
+
+def gumbel_table():
+    u = (np.arange(1 << GUMBEL_BITS) + 0.5) / (1 << GUMBEL_BITS)
+    return np.round(-np.log(-np.log(u)) * (1 << F_A)).astype(np.int64)
+
+
+GUMBEL = gumbel_table()
+
+
+def xorshift32(s):
+    s ^= (s << 13) & 0xFFFFFFFF
+    s ^= s >> 17
+    return s ^ ((s << 5) & 0xFFFFFFFF)
+
+
+def sample(scores, temp=0, cutoff=0, seed=0):
+    """Next token from one row of integer logits: the first maximum when temp is 0, otherwise the largest
+    logit + (temp * Gumbel noise) >> F_T among the logits within cutoff of the top."""
+    scores = [int(v) for v in scores]
+    best = max(range(len(scores)), key=lambda r: (scores[r], -r))
+    if temp == 0:
+        return best
+    top, state, pick, pick_key = scores[best], seed & 0xFFFFFFFF, best, None
+    for r, v in enumerate(scores):
+        state = xorshift32(state)
+        key = v + ((temp * int(GUMBEL[state >> (32 - GUMBEL_BITS)])) >> F_T)
+        if v >= top - cutoff and (pick_key is None or key > pick_key):
+            pick, pick_key = r, key
+    return pick
 
 
 LOG2E_C = round(np.log2(np.e) / np.sqrt(8) * (1 << LOG2E_SCALE))

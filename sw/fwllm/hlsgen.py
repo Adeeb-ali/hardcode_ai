@@ -56,6 +56,7 @@ def weights_header(model: im.IntModel):
     out.append(c_array("ROPE_SIN", "int32_t", model.sin))
     out.append(c_array("EXP2_LUT", "int32_t", model.exp2, 16))
     out.append(c_array("SILU_LUT", "int32_t", model.silu, 16))
+    out.append(c_array("GUMBEL_LUT", "int32_t", im.GUMBEL, 16))
     return "\n".join(out)
 
 

@@ -5,27 +5,37 @@ from pathlib import Path
 from fwllm import BUILD_DIR
 from fwllm.checkpoint import load, load_trained
 from fwllm.data import encode_stories
-from fwllm.intmodel import IntModel
+from fwllm.intmodel import F_A, F_T, IntModel, sample
 from fwllm.hlsgen import write_headers
 from fwllm.quant import quantize_model
 
 
-def greedy(model, n, start=1):
+GREEDY = (0, 0)
+SAMPLED = [(round(0.8 * (1 << F_T)), 3 << F_A), (round(1.2 * (1 << F_T)), 5 << F_A)]
+
+
+def seed_at(pos, temp):
+    return (0x9E3779B9 * (pos + 1) + temp) & 0xFFFFFFFF
+
+
+def generate(model, n, temp=0, cutoff=0, start=1):
     ids = [start]
-    for _ in range(n - 1):
+    for p in range(n - 1):
         scores, _ = model.forward(ids)
-        ids.append(int(scores[-1].argmax()))
+        ids.append(sample(scores[-1], temp, cutoff, seed_at(p, temp)))
     return ids
 
 
 def write_vectors(model, sequences, vec_path, trace_path):
+    """sequences: (token ids, temp, cutoff). One line per position: token pos temp cutoff seed next score."""
     with open(vec_path, "w") as fv, open(trace_path, "w") as ft:
-        for seq in sequences:
+        for seq, temp, cutoff in sequences:
             trace = []
             scores, _ = model.forward(seq, trace)
-            best = scores.argmax(axis=1)
             for p, tok in enumerate(seq):
-                fv.write(f"{tok} {p} {best[p]} {scores[p, best[p]]}\n")
+                seed = seed_at(p, temp) if temp else 0
+                nxt = sample(scores[p], temp, cutoff, seed)
+                fv.write(f"{tok} {p} {temp} {cutoff} {seed} {nxt} {scores[p, nxt]}\n")
                 ft.write(" ".join(str(v) for t in trace[:-1] for v in t["h"][p]) + "\n")
 
 
@@ -43,8 +53,10 @@ def main():
     model = build_model(args.ptq)
     write_headers(model, out)
     story = encode_stories("TinyStoriesV2-GPT4-valid.txt", 160)
-    write_vectors(model, [greedy(model, 64), story.tolist()], out / "vectors.txt", out / "trace.txt")
-    short = [greedy(model, 3)]
+    sequences = [(generate(model, 64), *GREEDY), (story.tolist(), *GREEDY)]
+    sequences += [(generate(model, 48, *ts), *ts) for ts in SAMPLED]
+    write_vectors(model, sequences, out / "vectors.txt", out / "trace.txt")
+    short = [(generate(model, 3), *GREEDY), (generate(model, 3, *SAMPLED[0]), *SAMPLED[0])]
     write_vectors(model, short, out / "vectors_short.txt", out / "trace_short.txt")
     print("wrote", out)
 

@@ -3,7 +3,7 @@
 
 #include "fwllm_core.h"
 
-// Reads golden vectors written by sw/export_hls.py: "token pos next score" per line,
+// Reads golden vectors written by sw/export_hls.py: "token pos temp cutoff seed next score" per line,
 // and with FWLLM_TRACE the residual after every layer. Returns the number of mismatches.
 int main(int argc, char **argv) {
     const char *vec_path = argc > 1 ? argv[1] : "vectors.txt";
@@ -21,12 +21,14 @@ int main(int argc, char **argv) {
         return 1;
     }
 #endif
-    int token, pos, want_next, n = 0, bad = 0, bad_trace = 0;
+    int token, pos, temp, cutoff, want_next, n = 0, bad = 0, bad_trace = 0;
+    unsigned seed;
     long long want_score;
-    while (n < limit && fscanf(fv, "%d %d %d %lld", &token, &pos, &want_next, &want_score) == 4) {
+    while (n < limit && fscanf(fv, "%d %d %d %d %u %d %lld", &token, &pos, &temp, &cutoff, &seed, &want_next,
+                               &want_score) == 7) {
         int next;
         long long score;
-        fwllm_core(token, pos, &next, &score);
+        fwllm_core(token, pos, &next, &score, temp, cutoff, seed);
         if (next != want_next || score != want_score) {
             if (bad < 10) printf("pos %d token %d: got %d %lld, want %d %lld\n", pos, token, next, score, want_next, want_score);
             bad++;
